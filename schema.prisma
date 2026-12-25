@@ -1,0 +1,237 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int     @id @default(autoincrement())
+  name         String  @unique
+  password     String
+  role         String
+  active       Boolean @default(true)
+  relatedLogin Login[]
+  relatedAudit Audit[]
+}
+
+model Login {
+  id      Int      @id @default(autoincrement())
+  userId  Int
+  user    User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  token   String   @unique
+  expires DateTime @default(now())
+}
+
+model Audit {
+  id      Int      @id @default(autoincrement())
+  userId  Int
+  user    User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  key     String   @unique
+  action  String
+  data    Json
+  created DateTime @default(now())
+}
+
+model Student {
+  id                Int          @id @default(autoincrement())
+  name              String
+  phone             String
+  guardian          String
+  level             String
+  notes             String
+  day               String
+  active            Boolean      @default(true)
+  relatedEnrollment Enrollment[]
+  relatedAttendance Attendance[]
+  relatedPack       Pack[]
+}
+
+model Teacher {
+  id              Int        @id @default(autoincrement())
+  name            String
+  phone           String
+  notes           String
+  rate            Decimal    @db.Decimal(14, 2)
+  active          Boolean    @default(true)
+  relatedTeaching Teaching[]
+  relatedTeam     Team[]
+  relatedLesson   Lesson[]
+  relatedPayable  Payable[]
+  relatedPayout   Payout[]
+}
+
+model Subject {
+  id              Int        @id @default(autoincrement())
+  name            String     @unique
+  price           Decimal    @db.Decimal(14, 2)
+  active          Boolean    @default(true)
+  relatedTeaching Teaching[]
+  relatedTeam     Team[]
+  relatedLesson   Lesson[]
+  relatedPack     Pack[]
+}
+
+model Teaching {
+  id        Int     @id @default(autoincrement())
+  teacherId Int
+  teacher   Teacher @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  subjectId Int
+  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  @@unique([teacherId, subjectId])
+}
+
+model Team {
+  id                Int          @id @default(autoincrement())
+  name              String       @unique
+  subjectId         Int
+  subject           Subject      @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  teacherId         Int
+  teacher           Teacher      @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  capacity          Int
+  relatedEnrollment Enrollment[]
+  relatedLesson     Lesson[]
+  relatedPack       Pack[]
+}
+
+model Enrollment {
+  id        Int     @id @default(autoincrement())
+  teamId    Int
+  team      Team    @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  studentId Int
+  student   Student @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  active    Boolean @default(true)
+
+  @@unique([teamId, studentId])
+}
+
+model Lesson {
+  id                Int          @id @default(autoincrement())
+  teamId            Int
+  team              Team         @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  teacherId         Int
+  teacher           Teacher      @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  subjectId         Int
+  subject           Subject      @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  day               String
+  start             String
+  end               String
+  room              String
+  status            String
+  rate              Decimal      @db.Decimal(14, 2)
+  relatedAttendance Attendance[]
+  relatedPayable    Payable?
+
+  @@index([day, teacherId])
+  @@index([day, room])
+}
+
+model Attendance {
+  id            Int      @id @default(autoincrement())
+  lessonId      Int
+  lesson        Lesson   @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+  studentId     Int
+  student       Student  @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  status        String
+  relatedCredit Credit[]
+
+  @@unique([lessonId, studentId])
+}
+
+model Pack {
+  id            Int      @id @default(autoincrement())
+  studentId     Int
+  student       Student  @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  subjectId     Int
+  subject       Subject  @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  teamId        Int?
+  team          Team?    @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  units         Int
+  price         Decimal  @db.Decimal(14, 2)
+  day           String
+  notes         String
+  relatedCredit Credit[]
+  relatedCharge Charge?
+
+  @@index([studentId, subjectId])
+}
+
+model Credit {
+  id           Int        @id @default(autoincrement())
+  attendanceId Int
+  attendance   Attendance @relation(fields: [attendanceId], references: [id], onDelete: Restrict)
+  packId       Int
+  pack         Pack       @relation(fields: [packId], references: [id], onDelete: Restrict)
+  delta        Int
+  created      DateTime   @default(now())
+}
+
+model Charge {
+  id             Int       @id @default(autoincrement())
+  packId         Int       @unique
+  pack           Pack      @relation(fields: [packId], references: [id], onDelete: Restrict)
+  amount         Decimal   @db.Decimal(14, 2)
+  reason         String
+  relatedPayment Payment[]
+}
+
+model Payment {
+  id       Int     @id @default(autoincrement())
+  chargeId Int
+  charge   Charge  @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+  amount   Decimal @db.Decimal(14, 2)
+  day      String
+  methodId Int
+  method   Method  @relation(fields: [methodId], references: [id], onDelete: Restrict)
+  reason   String
+  original Int?
+  kind     String
+
+  @@index([day])
+}
+
+model Payable {
+  id        Int     @id @default(autoincrement())
+  lessonId  Int     @unique
+  lesson    Lesson  @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+  teacherId Int
+  teacher   Teacher @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  amount    Decimal @db.Decimal(14, 2)
+}
+
+model Payout {
+  id        Int     @id @default(autoincrement())
+  teacherId Int
+  teacher   Teacher @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  amount    Decimal @db.Decimal(14, 2)
+  day       String
+  methodId  Int
+  method    Method  @relation(fields: [methodId], references: [id], onDelete: Restrict)
+  notes     String
+
+  @@index([day])
+}
+
+model Expense {
+  id         Int     @id @default(autoincrement())
+  category   String
+  amount     Decimal @db.Decimal(14, 2)
+  day        String
+  methodId   Int
+  method     Method  @relation(fields: [methodId], references: [id], onDelete: Restrict)
+  notes      String
+  attachment String  @db.LongText
+
+  @@index([day])
+}
+
+model Method {
+  id             Int       @id @default(autoincrement())
+  relatedPayment Payment[]
+  relatedPayout  Payout[]
+  relatedExpense Expense[]
+  name           String    @unique
+}
